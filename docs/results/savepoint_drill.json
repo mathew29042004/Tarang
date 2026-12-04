@@ -1,0 +1,21 @@
+{
+ "savepoint": "s3://tarang-lake/savepoints/savepoint-4f6399-4a2339ab8f0c",
+ "savepoint_ms": 9241,
+ "stop_to_running_s": 23.2,
+ "restored_from": "s3://tarang-lake/savepoints/savepoint-4f6399-4a2339ab8f0c",
+ "sessions_spanning_restart": 0,
+ "spanning_avg_kwh": null,
+ "spanning_avg_minutes": null,
+ "completeness_around_restart": {
+  "minutes": 6,
+  "readings": 316800,
+  "expected": 316800,
+  "missing": 0,
+  "extra": 0,
+  "worst_ratio_low": 1.0,
+  "worst_ratio_high": 1.0,
+  "corrected_minutes": 0
+ },
+ "rule_change": "REVERSE_FLOW_READINGS 3 -> 2",
+ "ok": true
+}

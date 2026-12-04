@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweedfs
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: seaweedfs } }
+  template:
+    metadata: { labels: { app: seaweedfs } }
+    spec:
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:latest
+          args: [server, -dir=/data, -s3, -s3.config=/etc/seaweedfs/s3.json, -master.volumeSizeLimitMB=512, -volume.max=0]
+          ports: [{ containerPort: 8333 }, { containerPort: 9333 }]
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: s3, mountPath: /etc/seaweedfs }
+          resources:
+            requests: { cpu: 200m, memory: 256Mi }
+            limits: { memory: 512Mi }
+        - name: create-bucket
+          image: chrislusf/seaweedfs:latest
+          command: [/bin/sh, -c]
+          args:
+            - |
+              until echo "s3.bucket.list" | weed shell -master=localhost:9333 2>/dev/null | grep -q tarang-lake; do
+                echo "s3.bucket.create -name tarang-lake" | weed shell -master=localhost:9333; sleep 3
+              done; sleep infinity
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: s3
+          secret:
+            secretName: seaweedfs-s3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs
+spec:
+  selector: { app: seaweedfs }
+  ports: [{ name: s3, port: 8333 }]
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: seaweedfs-s3
+stringData:
+  s3.json: |
+    {"identities":[{"name":"tarang","credentials":[{"accessKey":"tarang","secretKey":"tarang-secret"}],
+      "actions":["Admin","Read","Write","List","Tagging"]}]}

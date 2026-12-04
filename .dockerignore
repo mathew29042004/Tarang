@@ -1,0 +1,8 @@
+ui/node_modules
+ui/dist
+flink-jobs/target/classes
+flink-jobs/target/test-classes
+flink-jobs/target/surefire-reports
+**/.DS_Store
+docs
+bench

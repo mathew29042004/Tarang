@@ -1,0 +1,94 @@
+# Bridge (scales out through the MQTT shared subscription), simulator, API + UI.
+# A StatefulSet, not a Deployment: each replica needs MQTT client ids that survive restarts
+# (bridge-0-0..3, bridge-1-0..3), or orphaned persistent sessions keep taking a share of the
+# traffic. See docs/INCIDENTS.md #1.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bridge
+spec:
+  serviceName: bridge
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app: bridge } }
+  template:
+    metadata:
+      labels: { app: bridge }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9102" }
+    spec:
+      containers:
+        - name: bridge
+          image: tarang-go
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+          args: [tarang-bridge, -mqtt=mqtt://mosquitto:1883, -kafka=tarang-kafka-bootstrap:9092, -conns=4, -partitions=24,
+                 -client-prefix=$(POD_NAME)]
+          ports: [{ containerPort: 9102, name: metrics }]
+          resources:
+            requests: { cpu: 250m, memory: 128Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: simulator } }
+  template:
+    metadata:
+      labels: { app: simulator }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9101" }
+    spec:
+      containers:
+        - name: simulator
+          image: tarang-go
+          args: [tarang-sim, -devices=5000, -mqtt=mqtt://mosquitto:1883, -kafka=tarang-kafka-bootstrap:9092,
+                 -fault-every=40s, -tamper-window=3m]
+          ports: [{ containerPort: 9101, name: control }]
+          env: [{ name: TZ, value: Asia/Kolkata }]
+          resources:
+            requests: { cpu: 500m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: simulator
+spec:
+  selector: { app: simulator }
+  ports: [{ port: 9101, targetPort: 9101 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      containers:
+        - name: api
+          image: tarang-go
+          args: [tarang-api, -clickhouse=http://clickhouse:8123, -kafka=tarang-kafka-bootstrap:9092, -ui=/srv/ui,
+                 -ch-password=$(CLICKHOUSE_PASSWORD)]
+          env:
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: tarang-secrets, key: clickhouse-password } }
+          ports: [{ containerPort: 8080, name: http }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 192Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: { app: api }
+  ports: [{ port: 80, targetPort: 8080 }]

@@ -1,0 +1,93 @@
+{
+ "transformer": "DT-CHN-02-003",
+ "note": "3 chargers",
+ "overload_minutes": 8,
+ "peak_loading_pct": 188.5,
+ "alarm_after_s": 143.5,
+ "first_cap_after_s": 143.4,
+ "first_cap_kw": 3.7,
+ "loading_with_cap_pct": 92.4,
+ "max_loading_with_cap_pct": 134.1,
+ "released": true,
+ "commands": 6,
+ "minutes": [
+  {
+   "ts": 1796275200000,
+   "loading_pct": 16,
+   "ev_kw": 0,
+   "min_v": 223.4
+  },
+  {
+   "ts": 1796275260000,
+   "loading_pct": 50.2,
+   "ev_kw": 15.6,
+   "min_v": 195.5
+  },
+  {
+   "ts": 1796275320000,
+   "loading_pct": 188.5,
+   "ev_kw": 93.1,
+   "min_v": 195
+  },
+  {
+   "ts": 1796275380000,
+   "loading_pct": 185.5,
+   "ev_kw": 92.8,
+   "min_v": 194
+  },
+  {
+   "ts": 1796275440000,
+   "loading_pct": 145,
+   "ev_kw": 28.4,
+   "min_v": 194.3
+  },
+  {
+   "ts": 1796275500000,
+   "loading_pct": 133,
+   "ev_kw": 11.2,
+   "min_v": 201.3
+  },
+  {
+   "ts": 1796275560000,
+   "loading_pct": 134.1,
+   "ev_kw": 11.2,
+   "min_v": 195.9
+  },
+  {
+   "ts": 1796275620000,
+   "loading_pct": 134,
+   "ev_kw": 7.8,
+   "min_v": 201.7
+  },
+  {
+   "ts": 1796275680000,
+   "loading_pct": 96.3,
+   "ev_kw": 7.4,
+   "min_v": 202.6
+  },
+  {
+   "ts": 1796275740000,
+   "loading_pct": 5.2,
+   "ev_kw": 7.4,
+   "min_v": 202.4
+  },
+  {
+   "ts": 1796275800000,
+   "loading_pct": 150,
+   "ev_kw": 7.4,
+   "min_v": 218.2
+  },
+  {
+   "ts": 1796275860000,
+   "loading_pct": 52.3,
+   "ev_kw": 57.2,
+   "min_v": 213.3
+  },
+  {
+   "ts": 1796275920000,
+   "loading_pct": 73,
+   "ev_kw": 86,
+   "min_v": 213.6
+  }
+ ]
+}

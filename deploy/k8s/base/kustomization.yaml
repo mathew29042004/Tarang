@@ -1,0 +1,33 @@
+# TARANG on Kubernetes. Needs two operators installed in the cluster first:
+#   Strimzi (Kafka):              https://strimzi.io/install/latest?namespace=tarang
+#   Flink Kubernetes Operator:    helm install flink-kubernetes-operator flink-operator-repo/flink-kubernetes-operator
+# Render with: kubectl kustomize --load-restrictor LoadRestrictionsNone deploy/k8s/overlays/<local|aws>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tarang
+resources:
+  - namespace.yaml
+  - kafka.yaml
+  - mosquitto.yaml
+  - clickhouse.yaml
+  - flink.yaml
+  - apps.yaml
+configMapGenerator:
+  - name: mosquitto-config
+    files: [mosquitto.conf=../../local/mosquitto/mosquitto.conf]
+  - name: clickhouse-init
+    files: [01_schema.sql=../../../clickhouse/init/01_schema.sql]
+  - name: clickhouse-config
+    files: [low-memory.xml=../../../clickhouse/config/low-memory.xml]
+  - name: tarang-env
+    literals:
+      - KAFKA_BOOTSTRAP=tarang-kafka-bootstrap:9092
+      - TAMPER_WINDOW=3m
+      - TZ=Asia/Kolkata
+images:
+  - name: tarang-go
+    newName: ghcr.io/mathew29042004/tarang-go
+    newTag: latest
+  - name: tarang-flink
+    newName: ghcr.io/mathew29042004/tarang-flink
+    newTag: latest

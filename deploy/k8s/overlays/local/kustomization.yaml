@@ -1,0 +1,41 @@
+# kind / Docker Desktop Kubernetes: SeaweedFS stands in for S3, static dev secrets.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tarang
+resources:
+  - ../../base
+  - seaweedfs.yaml
+secretGenerator:
+  - name: tarang-secrets
+    literals:
+      - clickhouse-password=tarang
+      - s3-secret-key=tarang-secret
+configMapGenerator:
+  - name: tarang-env
+    behavior: merge
+    literals:
+      - S3_ENDPOINT=http://seaweedfs:8333
+      - S3_ACCESS_KEY=tarang
+patches:
+  - target: { kind: FlinkDeployment, name: tarang-stream }
+    patch: |-
+      - op: add
+        path: /spec/flinkConfiguration/s3.endpoint
+        value: http://seaweedfs:8333
+      - op: add
+        path: /spec/flinkConfiguration/s3.path.style.access
+        value: "true"
+      - op: add
+        path: /spec/flinkConfiguration/s3.access-key
+        value: tarang
+      - op: add
+        path: /spec/flinkConfiguration/s3.secret-key
+        value: tarang-secret
+      - op: add
+        path: /spec/flinkConfiguration/fs.s3a.endpoint.region
+        value: us-east-1
+images:
+  - name: ghcr.io/mathew29042004/tarang-go
+    newName: tarang-go
+  - name: ghcr.io/mathew29042004/tarang-flink
+    newName: tarang-flink

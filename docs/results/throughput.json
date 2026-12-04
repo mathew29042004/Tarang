@@ -1,0 +1,38 @@
+{
+ "devices": 5000,
+ "machine": "laptop, Docker Desktop 8 GB VM, Flink parallelism 2, one TaskManager, checkpoints to local S3 (SeaweedFS)",
+ "max_sustained_records_per_s": 5105,
+ "peak_drain_records_per_s": 64699,
+ "note": "Keeps up at ~5,100 readings/s (about 4x the live demo rate). From ~10,000/s it falls behind: aligned checkpoints stall behind queued data and throttle the job (unaligned checkpoints are refused by the Paimon sink; see DECISIONS D13). With checkpoints flowing it drains a backlog at up to ~65,000 records/s",
+ "steps": [
+  {
+   "interval": "1s",
+   "produced_per_s": 5105,
+   "consumed_per_s": 46264,
+   "backlog_growth": -2472316,
+   "keeping_up": true
+  },
+  {
+   "interval": "500ms",
+   "produced_per_s": 9965,
+   "consumed_per_s": 4794,
+   "backlog_growth": 310885,
+   "keeping_up": false
+  },
+  {
+   "interval": "200ms",
+   "produced_per_s": 24559,
+   "consumed_per_s": 11995,
+   "backlog_growth": 754624,
+   "keeping_up": false
+  },
+  {
+   "interval": "100ms",
+   "produced_per_s": 48101,
+   "consumed_per_s": 23362,
+   "backlog_growth": 1486981,
+   "keeping_up": false
+  }
+ ],
+ "provenance": "1s and 500ms steps: run of 2026-11-30 17:22; 200ms and 100ms: run of 2026-12-03 15:47; peak drain: run of 2026-12-03 10:00. Steps where Flink restarted mid-measurement are excluded."
+}

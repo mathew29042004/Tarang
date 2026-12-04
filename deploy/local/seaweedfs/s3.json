@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "tarang",
+      "credentials": [{ "accessKey": "tarang", "secretKey": "tarang-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

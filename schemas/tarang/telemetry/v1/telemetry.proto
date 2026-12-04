@@ -1,0 +1,99 @@
+// TARANG device telemetry contract, version 1.
+//
+// Compatibility rules (checked in CI against the last released copy):
+//   * never change or reuse a field number
+//   * never change a field's type
+//   * new fields are optional by nature in proto3 and must have a safe zero value
+syntax = "proto3";
+
+package tarang.telemetry.v1;
+
+option go_package = "github.com/mathew29042004/tarang/go/gen/telemetryv1;telemetryv1";
+option java_package = "io.tarang.telemetry.v1";
+option java_multiple_files = true;
+
+enum DeviceKind {
+  DEVICE_KIND_UNSPECIFIED = 0;
+  DEVICE_KIND_METER = 1;      // smart energy meter behind a distribution transformer
+  DEVICE_KIND_INVERTER = 2;   // rooftop solar inverter
+  DEVICE_KIND_CHARGER = 3;    // EV charger connector
+  DEVICE_KIND_PMU = 4;        // phasor measurement unit at a substation
+}
+
+// One reading from one device. The gateway (data concentrator, charge-point
+// backend or phasor data concentrator) fills in the topology fields.
+message Telemetry {
+  string device_id = 1;
+  DeviceKind kind = 2;
+  // Per-device sequence number, strictly increasing. Used for de-duplication.
+  uint64 seq = 3;
+  // When the device measured this value (Unix ms, device clock).
+  int64 event_time_ms = 4;
+  string substation_id = 5;
+  string feeder_id = 6;
+  string transformer_id = 7;
+  // When the gateway published it (Unix ms). event_time_ms..sent_time_ms is
+  // time spent buffered on the device or gateway.
+  int64 sent_time_ms = 8;
+
+  oneof payload {
+    MeterReading meter = 10;
+    InverterReading inverter = 11;
+    ChargerStatus charger = 12;
+    PhasorSample phasor = 13;
+  }
+}
+
+message MeterReading {
+  // Positive = importing from the grid, negative = exporting.
+  double active_power_kw = 1;
+  // Cumulative registers.
+  double energy_import_kwh = 2;
+  double energy_export_kwh = 3;
+  double voltage_v = 4;
+  double current_a = 5;
+  // Terminal-cover switch. True while the cover is open.
+  bool cover_open = 6;
+}
+
+message InverterReading {
+  double ac_power_kw = 1;
+  double energy_kwh = 2;      // cumulative generation
+  double dc_voltage_v = 3;
+  double rated_kw = 4;
+}
+
+enum ChargerState {
+  CHARGER_STATE_UNSPECIFIED = 0;
+  CHARGER_STATE_AVAILABLE = 1;
+  CHARGER_STATE_PREPARING = 2;   // vehicle plugged in, handshake in progress
+  CHARGER_STATE_CHARGING = 3;
+  CHARGER_STATE_FINISHING = 4;
+  CHARGER_STATE_FAULTED = 5;
+}
+
+message ChargerStatus {
+  ChargerState state = 1;
+  double power_kw = 2;
+  double energy_kwh = 3;        // cumulative meter value of the connector
+  string error_code = 4;        // set when state is FAULTED
+  double max_power_kw = 5;
+  // Power cap set by the grid operator through smart charging (OCPP SetChargingProfile).
+  // 0 = no cap. Added in v1.1; older readers ignore it.
+  double power_limit_kw = 6;
+}
+
+message PhasorSample {
+  double frequency_hz = 1;
+  double voltage_pu = 2;        // per-unit of nominal_kv
+  double rocof_hz_s = 3;        // rate of change of frequency
+  double nominal_kv = 4;
+}
+
+// What a gateway publishes on MQTT: a batch of readings.
+message TelemetryBatch {
+  string gateway_id = 1;
+  uint64 batch_seq = 2;
+  repeated Telemetry items = 3;
+}
+

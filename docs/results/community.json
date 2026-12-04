@@ -1,0 +1,39 @@
+{
+ "latency_sse": {
+  "sent": 200,
+  "received": 200,
+  "p50_ms": 153,
+  "p95_ms": 201,
+  "p99_ms": 214,
+  "max_ms": 242
+ },
+ "trust_filter": {
+  "impossible_travel_rejected": 1,
+  "expected_travel": 1,
+  "burst_rejected": 2,
+  "expected_burst": 2
+ },
+ "outage": {
+  "alerts": [
+   "PUBLIC_CHARGER_DOWN",
+   "PUBLIC_CHARGER_RECOVERED"
+  ],
+  "down_alert_after_second_report_ms": 228,
+  "recovered_alert_ms": 212
+ },
+ "throughput": {
+  "posted": 2000,
+  "accepted": 2000,
+  "workers": 32,
+  "seconds": 0.84,
+  "accepted_per_s": 2379,
+  "statuses_in_clickhouse": 2000,
+  "drain_s": 1.0
+ },
+ "server_side_api_to_status_topic": {
+  "p50_ms": 133.0,
+  "p99_ms": 215.0,
+  "n": 2212
+ },
+ "measured_at": "2026-12-04 10:54 IST"
+}

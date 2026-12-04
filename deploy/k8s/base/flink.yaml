@@ -1,0 +1,71 @@
+# The streaming job, run by the Flink Kubernetes Operator in application mode.
+# upgradeMode: savepoint -> changing the image or config makes the operator stop the job
+# with a savepoint and start the new version from it (the drill in bench/savepoint_drill.py,
+# automated).
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkDeployment
+metadata:
+  name: tarang-stream
+spec:
+  image: tarang-flink
+  flinkVersion: v2_1
+  serviceAccount: flink
+  flinkConfiguration:
+    taskmanager.numberOfTaskSlots: "4"
+    state.backend.type: rocksdb
+    execution.checkpointing.incremental: "true"
+    execution.checkpointing.interval: 30s
+    execution.checkpointing.min-pause: 10s
+    execution.checkpointing.dir: s3://tarang-lake/checkpoints
+    execution.checkpointing.savepoint-dir: s3://tarang-lake/savepoints
+    execution.checkpointing.num-retained: "3"
+    execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+    high-availability.type: kubernetes
+    high-availability.storageDir: s3://tarang-lake/ha
+    restart-strategy.type: exponential-delay
+    metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+    metrics.reporter.prom.port: "9249"
+    kubernetes.operator.periodic.savepoint.interval: 6h
+  jobManager:
+    resource: { memory: 1024m, cpu: 0.5 }
+  taskManager:
+    resource: { memory: 2048m, cpu: 1 }
+  podTemplate:
+    spec:
+      containers:
+        - name: flink-main-container
+          envFrom:
+            - configMapRef: { name: tarang-env }
+          env:
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: tarang-secrets, key: s3-secret-key, optional: true } }
+  job:
+    jarURI: local:///opt/flink/usrlib/tarang.jar
+    entryClass: io.tarang.stream.TarangJob
+    parallelism: 2
+    upgradeMode: savepoint
+    state: running
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flink
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flink
+rules:
+  - apiGroups: [""]
+    resources: [pods, configmaps, services]
+    verbs: ["*"]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flink
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: flink }
+subjects: [{ kind: ServiceAccount, name: flink }]

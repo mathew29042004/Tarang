@@ -1,0 +1,70 @@
+{
+ "window_minutes": 39,
+ "labels": 26,
+ "detected": 24,
+ "detections": 40,
+ "false_positives": 0,
+ "false_positives_by_type": {},
+ "unlabelled_but_confirmed_by_data": {
+  "DT_UNDERVOLTAGE": 7,
+  "DT_OVERLOAD": 1
+ },
+ "by_fault": {
+  "CHARGER_FAULT": {
+   "labels": 1,
+   "detected": 1,
+   "recall": 1.0,
+   "median_time_to_detect_s": 1.0
+  },
+  "INVERTER_DEGRADED": {
+   "labels": 2,
+   "detected": 1,
+   "recall": 0.5,
+   "median_time_to_detect_s": 480.78
+  },
+  "OVER_FREQUENCY": {
+   "labels": 1,
+   "detected": 1,
+   "recall": 1.0,
+   "median_time_to_detect_s": 1.3
+  },
+  "TAMPER_COVER": {
+   "labels": 2,
+   "detected": 2,
+   "recall": 1.0,
+   "median_time_to_detect_s": 2.34
+  },
+  "TAMPER_REVERSE_FLOW": {
+   "labels": 2,
+   "detected": 2,
+   "recall": 1.0,
+   "median_time_to_detect_s": 12.19
+  },
+  "TAP_FAULT": {
+   "labels": 6,
+   "detected": 6,
+   "recall": 1.0,
+   "median_time_to_detect_s": 197.64
+  },
+  "TRANSFORMER_OVERLOAD": {
+   "labels": 10,
+   "detected": 9,
+   "recall": 0.9,
+   "median_time_to_detect_s": 155.9
+  },
+  "UNDER_FREQUENCY": {
+   "labels": 1,
+   "detected": 1,
+   "recall": 1.0,
+   "median_time_to_detect_s": 1.59
+  },
+  "VOLTAGE_SAG": {
+   "labels": 1,
+   "detected": 1,
+   "recall": 1.0,
+   "median_time_to_detect_s": 0.91
+  }
+ },
+ "recall": 0.923,
+ "precision": 1.0
+}

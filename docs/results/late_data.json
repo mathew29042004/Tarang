@@ -1,0 +1,13 @@
+{
+ "gateway": "DCU-MDU-01-004",
+ "transformer": "DT-MDU-01-004",
+ "meters": 30,
+ "offline_minutes": 5.0,
+ "affected_minutes": 5,
+ "readings_missing_while_offline": 169,
+ "minutes_exact_after_upload": 5,
+ "max_revision": 1,
+ "versions_per_minute_max": 1,
+ "too_late_readings": 0,
+ "ok": true
+}

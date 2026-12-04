@@ -1,0 +1,50 @@
+{
+ "taskmanager": {
+  "drill": "taskmanager",
+  "recovered_s": 17.9,
+  "completeness": {
+   "minutes": 4,
+   "readings": 211200,
+   "expected": 211200,
+   "missing": 0,
+   "extra": 0,
+   "worst_ratio_low": 1.0,
+   "worst_ratio_high": 1.0,
+   "corrected_minutes": 0
+  },
+  "ok": true,
+  "job": "7f502cda9bf715c7bcb4956d0f791e8d"
+ },
+ "bridge": {
+  "drill": "bridge",
+  "recovered_s": 35.7,
+  "completeness": {
+   "minutes": 4,
+   "readings": 211200,
+   "expected": 211200,
+   "missing": 0,
+   "extra": 0,
+   "worst_ratio_low": 1.0,
+   "worst_ratio_high": 1.0,
+   "corrected_minutes": 0
+  },
+  "ok": true,
+  "job": "7f502cda9bf715c7bcb4956d0f791e8d"
+ },
+ "kafka": {
+  "drill": "kafka",
+  "recovered_s": 8.7,
+  "completeness": {
+   "minutes": 4,
+   "readings": 211200,
+   "expected": 211200,
+   "missing": 0,
+   "extra": 0,
+   "worst_ratio_low": 1.0,
+   "worst_ratio_high": 1.0,
+   "corrected_minutes": 0
+  },
+  "ok": true,
+  "job": "7f502cda9bf715c7bcb4956d0f791e8d"
+ }
+}

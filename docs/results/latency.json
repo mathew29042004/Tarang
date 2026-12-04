@@ -1,0 +1,24 @@
+{
+ "window_minutes": 37,
+ "grid_alert_trigger_to_kafka": {
+  "n": 54,
+  "p50_ms": 575,
+  "p95_ms": 631,
+  "p99_ms": 669.0699999999999,
+  "max_ms": 712
+ },
+ "fault_start_to_alert": {
+  "n": 6,
+  "p50_ms": 975,
+  "p95_ms": 1518.75,
+  "max_ms": 1591
+ },
+ "minute_close_to_kafka": {
+  "n": 5253,
+  "p50_ms": 10761,
+  "p99_ms": 168013
+ },
+ "pmu_second_freshness": {
+  "newest_age_ms": 1538
+ }
+}

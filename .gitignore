@@ -1,0 +1,17 @@
+flink-jobs/target/
+ui/node_modules/
+ui/dist/
+deploy/aws/.terraform/
+deploy/aws/.terraform.lock.hcl
+deploy/aws/*.tfstate*
+deploy/k8s/overlays/aws/secrets.env
+.DS_Store
+__pycache__/
+.env
+
+# local data and tooling
+*.pbf
+*.osm.pbf
+.env.local
+.idea/
+.vscode/

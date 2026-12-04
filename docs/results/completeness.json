@@ -1,0 +1,10 @@
+{
+ "minutes": 30,
+ "readings": 1452240,
+ "expected": 1452240,
+ "missing": 0,
+ "extra": 0,
+ "worst_ratio_low": 1.0,
+ "worst_ratio_high": 1.0,
+ "corrected_minutes": 11
+}

@@ -1,0 +1,54 @@
+# EKS full-scale run: real S3 through IRSA (no static keys), 3 brokers, more Flink, 100k devices.
+# Values in <angle brackets> come from `terraform output` in deploy/aws.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tarang
+resources:
+  - ../../base
+secretGenerator:
+  - name: tarang-secrets
+    envs: [secrets.env]   # clickhouse-password=...; create locally, never commit
+configMapGenerator:
+  - name: tarang-env
+    behavior: merge
+    literals:
+      - S3_ENDPOINT=https://s3.ap-south-1.amazonaws.com
+patches:
+  - target: { kind: KafkaNodePool, name: dual }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 3 }
+      - { op: replace, path: /spec/storage/size, value: 200Gi }
+      - { op: replace, path: /spec/resources, value: { requests: { memory: 4Gi, cpu: "2" }, limits: { memory: 4Gi } } }
+      - { op: replace, path: /spec/jvmOptions, value: { "-Xms": 2g, "-Xmx": 2g } }
+  - target: { kind: Kafka, name: tarang }
+    patch: |-
+      - { op: replace, path: /spec/kafka/config/offsets.topic.replication.factor, value: 3 }
+      - { op: replace, path: /spec/kafka/config/transaction.state.log.replication.factor, value: 3 }
+      - { op: replace, path: /spec/kafka/config/transaction.state.log.min.isr, value: 2 }
+      - { op: replace, path: /spec/kafka/config/default.replication.factor, value: 3 }
+      - { op: replace, path: /spec/kafka/config/min.insync.replicas, value: 2 }
+  - target: { kind: FlinkDeployment, name: tarang-stream }
+    patch: |-
+      - { op: replace, path: /spec/job/parallelism, value: 12 }
+      - { op: replace, path: /spec/taskManager/resource, value: { memory: 8192m, cpu: 4 } }
+      - { op: add, path: /spec/flinkConfiguration/execution.checkpointing.dir, value: "s3://<lake-bucket>/checkpoints" }
+      - { op: add, path: /spec/flinkConfiguration/execution.checkpointing.savepoint-dir, value: "s3://<lake-bucket>/savepoints" }
+      - { op: add, path: /spec/flinkConfiguration/high-availability.storageDir, value: "s3://<lake-bucket>/ha" }
+  - target: { kind: ServiceAccount, name: flink }
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value: { eks.amazonaws.com/role-arn: "<flink-role-arn>" }
+  - target: { kind: Deployment, name: simulator }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: [tarang-sim, -devices=100000, -mqtt=mqtt://mosquitto:1883, -kafka=tarang-kafka-bootstrap:9092,
+                -mqtt-conns=64, -fault-every=40s, -tamper-window=3m]
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: "2", memory: 2Gi }, limits: { memory: 3Gi } } }
+  - target: { kind: StatefulSet, name: bridge }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 4 }
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: [tarang-bridge, -mqtt=mqtt://mosquitto:1883, -kafka=tarang-kafka-bootstrap:9092, -conns=8, -partitions=96, -replication=3, "-client-prefix=$(POD_NAME)"]

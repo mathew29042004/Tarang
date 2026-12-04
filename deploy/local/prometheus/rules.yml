@@ -1,0 +1,23 @@
+# Alerts for failures that otherwise stay silent. See docs/INCIDENTS.md #12: SeaweedFS was
+# OOM-killed, nothing restarted it, and every Flink checkpoint failed for half an hour while the
+# job kept "running" and the map kept updating.
+groups:
+  - name: tarang
+    rules:
+      - alert: FlinkCheckpointsStalled
+        expr: increase(flink_jobmanager_job_numberOfCompletedCheckpoints[5m]) == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "No Flink checkpoint completed in 5 minutes: a restart would replay from the last good one and Paimon commits nothing."
+      - alert: FlinkCheckpointsFailing
+        expr: increase(flink_jobmanager_job_numberOfFailedCheckpoints[10m]) > 1
+        labels: { severity: major }
+        annotations:
+          summary: "Flink checkpoints are failing (object store, timeouts or backpressure)."
+      - alert: ObjectStoreDown
+        expr: up{job="seaweedfs"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "SeaweedFS (checkpoints, savepoints, Paimon lakehouse) is not answering."

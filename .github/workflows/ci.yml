@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  contract:
+    name: Protobuf contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: bufbuild/buf-action@v1
+        with:
+          input: schemas
+          lint: true
+          format: true
+          # A field renumbered or retyped breaks every consumer: fail the PR.
+          breaking: ${{ github.event_name == 'pull_request' }}
+          breaking_against: "${{ github.event.repository.clone_url }}#branch=main,subdir=schemas"
+
+  go:
+    name: Go (simulator, bridge, API)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go/go.mod, cache-dependency-path: go/go.sum }
+      - run: sudo apt-get install -y protobuf-compiler && go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10
+      - run: protoc -I schemas --go_out=go --go_opt=module=github.com/mathew29042004/tarang/go schemas/tarang/telemetry/v1/telemetry.proto
+      - run: cd go && go vet ./... && go test -race ./...
+
+  flink:
+    name: Flink job (unit + MiniCluster tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: cd flink-jobs && mvn -B verify
+
+  ui:
+    name: UI typecheck, tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: cd ui && npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build
+
+  infra:
+    name: Kubernetes and Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: kubectl kustomize --load-restrictor LoadRestrictionsNone deploy/k8s/overlays/local > /dev/null
+      - uses: hashicorp/setup-terraform@v3
+      - run: cd deploy/aws && terraform fmt -check && terraform init -backend=false && terraform validate

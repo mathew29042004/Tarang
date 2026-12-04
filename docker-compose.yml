@@ -1,0 +1,216 @@
+# TARANG slim mode: the whole platform on one laptop (fits Docker Desktop with 8 GB).
+#
+#   make up        build and start everything
+#   make down      stop and free all memory (keeps data volumes)
+#   make clean     stop and delete the data volumes too
+#
+# Ports on the host: 8080 UI/API, 8081 Flink, 8123 ClickHouse, 19092 Kafka,
+# 1883 MQTT, 8333 S3, 9101 simulator control, 3000 Grafana (profile "obs").
+
+x-flink-env: &flink-env
+  JOB_MANAGER_RPC_ADDRESS: flink-jobmanager
+  KAFKA_BOOTSTRAP: kafka:9092
+  TAMPER_WINDOW: 3m
+  REVERSE_FLOW_READINGS: ${REVERSE_FLOW_READINGS:-3}
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_ACCESS_KEY: tarang
+  S3_SECRET_KEY: tarang-secret
+  TZ: Asia/Kolkata
+
+services:
+  kafka:
+    image: apache/kafka:latest
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:19092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    ports: ["19092:19092"]
+    volumes: [kafka-data:/var/lib/kafka/data]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=512 -volume.max=0 -ip=seaweedfs -ip.bind=0.0.0.0 -metricsPort=9327
+    ports: ["8333:8333"]
+    volumes:
+      - s3-data:/data
+      - ./deploy/local/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    # It was OOM-killed at 512m with no restart policy, and every checkpoint failed silently
+    # afterwards (docs/INCIDENTS.md #12). GOMEMLIMIT makes the Go GC work to stay below the cap.
+    environment: { GOMEMLIMIT: 600MiB }
+    mem_limit: 768m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9333/cluster/status"]
+      interval: 5s
+      retries: 30
+
+  s3-init:
+    image: chrislusf/seaweedfs:latest
+    depends_on: { seaweedfs: { condition: service_healthy } }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 2>/dev/null | grep -q tarang-lake && exit 0
+          echo "s3.bucket.create -name tarang-lake" | weed shell -master=seaweedfs:9333
+          sleep 2
+        done
+        exit 1
+    restart: "no"
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    volumes: [./deploy/local/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro]
+    mem_limit: 128m
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    environment:
+      CLICKHOUSE_USER: tarang
+      CLICKHOUSE_PASSWORD: tarang
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      TZ: Asia/Kolkata
+    ports: ["8123:8123"]
+    volumes:
+      - ch-data:/var/lib/clickhouse
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+    depends_on: { kafka: { condition: service_healthy } }
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+    mem_limit: 1200m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://localhost:8123/ping'"]
+      interval: 5s
+      retries: 30
+
+  bridge:
+    build: { context: ., dockerfile: go/Dockerfile }
+    image: tarang-go:latest
+    command: ["tarang-bridge", "-mqtt", "mqtt://mosquitto:1883", "-kafka", "kafka:9092", "-conns", "4", "-partitions", "12"]
+    ports: ["9102:9102"]
+    depends_on:
+      kafka: { condition: service_healthy }
+      mosquitto: { condition: service_started }
+    mem_limit: 256m
+    restart: unless-stopped
+
+  simulator:
+    image: tarang-go:latest
+    command:
+      - tarang-sim
+      - -devices=${TARANG_DEVICES:-5000}
+      - -mqtt=mqtt://mosquitto:1883
+      - -kafka=kafka:9092
+      - -fault-every=${TARANG_FAULT_EVERY:-40s}
+      - -tamper-window=3m
+      - -tod-offset=${TARANG_TOD_OFFSET:-0s}
+    ports: ["9101:9101"]
+    environment: { TZ: Asia/Kolkata }
+    depends_on:
+      bridge: { condition: service_started }
+    mem_limit: 384m
+    restart: unless-stopped
+
+  flink-jobmanager:
+    build: { context: ., dockerfile: deploy/flink/Dockerfile }
+    image: tarang-flink:latest
+    hostname: flink-jobmanager
+    # Resumes from the newest retained checkpoint on every start (deploy/flink/start-job.sh).
+    # RESTORE_FROM=s3://tarang-lake/savepoints/... picks a savepoint instead (upgrades, drills);
+    # AUTO_RESTORE=0 starts with empty state.
+    entrypoint: ["/opt/flink/bin/start-job.sh"]
+    environment:
+      <<: *flink-env
+      RESTORE_FROM: ${RESTORE_FROM:-}
+      ALLOW_NON_RESTORED: ${ALLOW_NON_RESTORED:-}
+      AUTO_RESTORE: ${AUTO_RESTORE:-1}
+    ports: ["8081:8081"]
+    depends_on:
+      kafka: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully }
+      bridge: { condition: service_started }
+    mem_limit: 1200m
+    restart: unless-stopped
+
+  flink-taskmanager:
+    image: tarang-flink:latest
+    command: ["taskmanager"]
+    environment: *flink-env
+    depends_on: [flink-jobmanager]
+    mem_limit: 2300m
+    restart: unless-stopped
+
+  api:
+    image: tarang-go:latest
+    command: ["tarang-api", "-clickhouse", "http://clickhouse:8123", "-kafka", "kafka:9092", "-ui", "/srv/ui"]
+    ports: ["8080:8080"]
+    # API_BENCH=1 accepts synthetic "bench:N" stations for pipeline benchmarks (bench/community.py).
+    environment: { TZ: Asia/Kolkata, API_BENCH: "${API_BENCH:-0}" }
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    mem_limit: 192m
+    restart: unless-stopped
+
+  # Public EV chargers of South India (OpenStreetMap; Open Charge Map too if OCM_API_KEY is set).
+  chargers:
+    build: { context: ., dockerfile: deploy/chargers/Dockerfile }
+    image: tarang-chargers:latest
+    command: ["-clickhouse", "http://clickhouse:8123", "-every", "24h", "-data", "/data"]
+    volumes: [osm-data:/data]
+    environment:
+      OCM_API_KEY: ${OCM_API_KEY:-}
+      TZ: Asia/Kolkata
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    mem_limit: 1200m
+    restart: unless-stopped
+
+  prometheus:
+    profiles: [obs]
+    image: prom/prometheus:latest
+    volumes:
+      - ./deploy/local/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/local/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+    ports: ["9090:9090"]
+    mem_limit: 256m
+
+  grafana:
+    profiles: [obs]
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: tarang
+    volumes:
+      - ./deploy/local/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/local/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    mem_limit: 256m
+
+volumes:
+  osm-data:
+    name: tarang-osm   # the OpenStreetMap extract (~560 MB), kept between refreshes
+  kafka-data:
+  s3-data:
+  ch-data:

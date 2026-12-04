@@ -27,9 +27,9 @@ It continues [SolarAtlas](https://github.com/mathew29042004/SolarAtlas): SolarAt
 how much power the state's rooftops *could* make, and TARANG shows what they make *right now*.
 
 **Every claim below is measured by a script in `bench/`** and written to
-[docs/RESULTS.md](docs/RESULTS.md). The drills found eight real problems along the way, including
-silent loss of half the data after a redeploy and event time jumping to infinity after a
-35-second telemetry gap. They are written up as post-mortems in
+[docs/RESULTS.md](docs/RESULTS.md). The drills and audits found eighteen real problems along the way, including
+silent loss of half the data after a redeploy, event time jumping to infinity after a
+35-second telemetry gap, and a cold start that dropped all stream state. They are written up as post-mortems in
 [docs/INCIDENTS.md](docs/INCIDENTS.md).
 
 <!-- RESULTS:START -->

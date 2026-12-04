@@ -9,15 +9,15 @@ syntax = "proto3";
 package tarang.telemetry.v1;
 
 option go_package = "github.com/mathew29042004/tarang/go/gen/telemetryv1;telemetryv1";
-option java_package = "io.tarang.telemetry.v1";
 option java_multiple_files = true;
+option java_package = "io.tarang.telemetry.v1";
 
 enum DeviceKind {
   DEVICE_KIND_UNSPECIFIED = 0;
-  DEVICE_KIND_METER = 1;      // smart energy meter behind a distribution transformer
-  DEVICE_KIND_INVERTER = 2;   // rooftop solar inverter
-  DEVICE_KIND_CHARGER = 3;    // EV charger connector
-  DEVICE_KIND_PMU = 4;        // phasor measurement unit at a substation
+  DEVICE_KIND_METER = 1; // smart energy meter behind a distribution transformer
+  DEVICE_KIND_INVERTER = 2; // rooftop solar inverter
+  DEVICE_KIND_CHARGER = 3; // EV charger connector
+  DEVICE_KIND_PMU = 4; // phasor measurement unit at a substation
 }
 
 // One reading from one device. The gateway (data concentrator, charge-point
@@ -58,7 +58,7 @@ message MeterReading {
 
 message InverterReading {
   double ac_power_kw = 1;
-  double energy_kwh = 2;      // cumulative generation
+  double energy_kwh = 2; // cumulative generation
   double dc_voltage_v = 3;
   double rated_kw = 4;
 }
@@ -66,7 +66,7 @@ message InverterReading {
 enum ChargerState {
   CHARGER_STATE_UNSPECIFIED = 0;
   CHARGER_STATE_AVAILABLE = 1;
-  CHARGER_STATE_PREPARING = 2;   // vehicle plugged in, handshake in progress
+  CHARGER_STATE_PREPARING = 2; // vehicle plugged in, handshake in progress
   CHARGER_STATE_CHARGING = 3;
   CHARGER_STATE_FINISHING = 4;
   CHARGER_STATE_FAULTED = 5;
@@ -75,8 +75,8 @@ enum ChargerState {
 message ChargerStatus {
   ChargerState state = 1;
   double power_kw = 2;
-  double energy_kwh = 3;        // cumulative meter value of the connector
-  string error_code = 4;        // set when state is FAULTED
+  double energy_kwh = 3; // cumulative meter value of the connector
+  string error_code = 4; // set when state is FAULTED
   double max_power_kw = 5;
   // Power cap set by the grid operator through smart charging (OCPP SetChargingProfile).
   // 0 = no cap. Added in v1.1; older readers ignore it.
@@ -85,8 +85,8 @@ message ChargerStatus {
 
 message PhasorSample {
   double frequency_hz = 1;
-  double voltage_pu = 2;        // per-unit of nominal_kv
-  double rocof_hz_s = 3;        // rate of change of frequency
+  double voltage_pu = 2; // per-unit of nominal_kv
+  double rocof_hz_s = 3; // rate of change of frequency
   double nominal_kv = 4;
 }
 
@@ -96,4 +96,3 @@ message TelemetryBatch {
   uint64 batch_seq = 2;
   repeated Telemetry items = 3;
 }
-
